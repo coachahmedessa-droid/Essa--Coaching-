@@ -6,30 +6,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#17151c">
   <title>Essa Coaching</title>
+
   <style>
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
       font-family: Arial, sans-serif;
       background: #11131b;
       color: #fff;
     }
+
     header {
       padding: 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       border-bottom: 1px solid #353747;
+      gap: 10px;
     }
-    .brand { color: #d78b9e; font-size: 23px; font-weight: bold; }
+
+    .brand {
+      color: #d78b9e;
+      font-size: 23px;
+      font-weight: bold;
+    }
+
     .hero {
       max-width: 850px;
       margin: 65px auto;
       padding: 25px;
       text-align: center;
     }
-    h1 { font-size: 38px; color: #e7a0b1; }
-    .intro { color: #c3c5d0; line-height: 1.9; font-size: 17px; }
+
+    h1 {
+      font-size: 38px;
+      color: #e7a0b1;
+    }
+
+    .intro {
+      color: #c3c5d0;
+      line-height: 1.9;
+      font-size: 17px;
+    }
+
     .panel {
       background: #1d202c;
       border: 1px solid #42465b;
@@ -37,6 +57,7 @@
       padding: 25px;
       margin-top: 35px;
     }
+
     input {
       width: 100%;
       padding: 15px;
@@ -47,6 +68,7 @@
       color: white;
       font-size: 16px;
     }
+
     button {
       width: 100%;
       padding: 15px;
@@ -59,34 +81,177 @@
       font-weight: bold;
       cursor: pointer;
     }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
     .blue { background: #245b91; }
-    footer { text-align: center; color: #999; padding: 30px; }
+
+    #message {
+      margin-top: 18px;
+      line-height: 1.8;
+      overflow-wrap: anywhere;
+    }
+
+    footer {
+      text-align: center;
+      color: #999;
+      padding: 30px;
+    }
   </style>
 </head>
+
 <body>
+
   <header>
     <div class="brand">ESSA COACHING</div>
     <div>FITNESS & NUTRITION</div>
   </header>
 
   <main class="hero">
+
     <h1>طوّر جسمك.. بخطة تناسبك</h1>
+
     <p class="intro">
       نظامك الغذائي والتدريبي في مكان واحد.
       تابع تقدمك، سجّل أداءك، واعرف تطورك خطوة بخطوة.
     </p>
 
     <section class="panel">
+
       <h2>تسجيل دخول العملاء</h2>
-      <p class="intro">أدخل بيانات حسابك للوصول إلى خطتك الشخصية.</p>
-      <input type="email" placeholder="البريد الإلكتروني">
-      <input type="password" placeholder="كلمة المرور">
-      <button onclick="alert('سيتم تفعيل تسجيل الدخول بعد ربط قاعدة البيانات')">
-        تسجيل الدخول
+
+      <p class="intro">
+        أدخل بيانات حسابك للوصول إلى خطتك الشخصية.
+      </p>
+
+      <form id="loginForm">
+
+        <input
+          id="email"
+          type="email"
+          placeholder="البريد الإلكتروني"
+          autocomplete="username"
+          required
+        >
+
+        <input
+          id="password"
+          type="password"
+          placeholder="كلمة المرور"
+          autocomplete="current-password"
+          required
+        >
+
+        <button id="loginButton" type="submit">
+          تسجيل الدخول
+        </button>
+
+      </form>
+
+      <div id="message" role="status"></div>
+
+      <button
+        id="logoutButton"
+        class="blue"
+        type="button"
+        hidden
+      >
+        تسجيل الخروج
       </button>
+
     </section>
+
   </main>
 
-  <footer>© Essa Coaching — جميع الحقوق محفوظة</footer>
+  <footer>
+    © Essa Coaching — جميع الحقوق محفوظة
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    const SUPABASE_URL =
+      "https://zgvzqchyykmxdvdatwlg.supabase.co";
+
+    const SUPABASE_KEY =
+      "sb_publishable_cTAwThD9U163-VhUGEJgyA_C_QC4lhz";
+
+    const supabaseClient = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    const form = document.getElementById("loginForm");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const loginButton = document.getElementById("loginButton");
+    const logoutButton = document.getElementById("logoutButton");
+    const message = document.getElementById("message");
+
+    form.addEventListener("submit", async function(event) {
+      event.preventDefault();
+
+      message.textContent = "";
+      loginButton.disabled = true;
+      loginButton.textContent = "جاري تسجيل الدخول...";
+
+      try {
+        const { data, error } =
+          await supabaseClient.auth.signInWithPassword({
+            email: emailInput.value.trim(),
+            password: passwordInput.value
+          });
+
+        if (error) throw error;
+
+        message.textContent =
+          "تم تسجيل الدخول بنجاح. أهلاً بك في Essa Coaching.";
+
+        form.hidden = true;
+        logoutButton.hidden = false;
+
+      } catch (error) {
+        message.textContent =
+          "تعذر تسجيل الدخول. تأكد من البريد الإلكتروني وكلمة المرور.";
+
+        console.error(error);
+
+      } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "تسجيل الدخول";
+      }
+    });
+
+    logoutButton.addEventListener("click", async function() {
+      const { error } = await supabaseClient.auth.signOut();
+
+      if (error) {
+        message.textContent = "حدث خطأ أثناء تسجيل الخروج.";
+        return;
+      }
+
+      form.hidden = false;
+      logoutButton.hidden = true;
+      passwordInput.value = "";
+      message.textContent = "تم تسجيل الخروج بنجاح.";
+    });
+
+    async function checkSession() {
+      const { data } = await supabaseClient.auth.getSession();
+
+      if (data.session) {
+        form.hidden = true;
+        logoutButton.hidden = false;
+        message.textContent = "أنت مسجل الدخول بالفعل.";
+      }
+    }
+
+    checkSession();
+  </script>
+
 </body>
 </html>
+
