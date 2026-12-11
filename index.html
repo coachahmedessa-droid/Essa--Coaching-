@@ -215,9 +215,24 @@
       
 if (profile.role === "coach") {
   dashboardTitle.textContent = "لوحة تحكم المدرب";
+
   dashboardContent.innerHTML = `
     <h2>إدارة العملاء</h2>
-    <p class="intro">هنا هتقدر تتابع عملاءك وخططهم.</p>
+
+    <button id="showAddClient">+ إضافة عميل جديد</button>
+
+    <div id="addClientForm" style="display:none; margin-top:20px;">
+      <h3>بيانات العميل الجديد</h3>
+
+      <input id="clientName" placeholder="اسم العميل">
+      <input id="clientPhone" placeholder="رقم الهاتف">
+      <input id="clientEmail" type="email" placeholder="البريد الإلكتروني">
+      <input id="clientPassword" type="password" placeholder="كلمة المرور المؤقتة">
+
+      <button id="createClient">إنشاء حساب العميل</button>
+      <p id="clientMessage"></p>
+    </div>
+
     <div id="clientsList">جاري تحميل العملاء...</div>
   `;
 
