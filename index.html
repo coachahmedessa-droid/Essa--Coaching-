@@ -273,7 +273,10 @@ if (error) {
     }
   } catch (e) {}
 
-  message.textContent = details;
+  const response = error.context;
+message.textContent = response
+  ? "HTTP " + response.status + " — " + await response.clone().text()
+  : error.message;
   return;
 }
 
