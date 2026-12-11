@@ -1,5 +1,5 @@
 const SUPABASE_URL = "https://zgvzqchyykmxdvdatwlg.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_cTAwThD9U163-VhUGEJgyA_C_QQ4lhz";
+const SUPABASE_ANON_KEY = "sb_publishable_cTAwThD9U163-VhUGEJgyA_C_QC4lhz";
 const $ = id => document.getElementById(id);
 function showMessage(id,text,error=false){const el=$(id);el.textContent=text;el.classList.remove("hidden","error");if(error)el.classList.add("error");}
 function hideMessage(id){$(id).classList.add("hidden");}
