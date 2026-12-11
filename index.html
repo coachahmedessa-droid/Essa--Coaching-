@@ -212,19 +212,19 @@
       dashboardSection.hidden = false;
       userInfo.textContent = user.email || "";
 
-      if (profile.role === "coach") {
-        dashboardTitle.textContent = "لوحة تحكم المدرب";
-        dashboardContent.innerHTML = `
-          <h2>أهلاً بك في Essa Coaching</h2>
-          <p class="intro">
-            تم التعرف على حسابك كمدرب بنجاح.
-          </p>
-          <p class="intro">
-            حساب المدرب جاهز للربط بأدوات إدارة العملاء
-            والخطط الغذائية والتدريبية ومتابعة الاشتراكات.
-          </p>
-        `;
-      } else if (profile.role === "client") {
+      
+if (profile.role === "coach") {
+  dashboardTitle.textContent = "لوحة تحكم المدرب";
+  dashboardContent.innerHTML = `
+    <h2>إدارة العملاء</h2>
+    <p class="intro">هنا هتقدر تتابع عملاءك وخططهم.</p>
+    <div id="clientsList">جاري تحميل العملاء...</div>
+  `;
+
+  loadClients(user.id);
+
+} else if (profile.role === "client") {
+  
         dashboardTitle.textContent = "حساب العميل";
         dashboardContent.innerHTML = `
           <h2>أهلاً بك في خطتك الشخصية</h2>
@@ -246,6 +246,47 @@
       showMessage("");
     }
 
+async function loadClients(coachId) {
+  const clientsList = document.getElementById("clientsList");
+
+  clientsList.textContent = "جاري تحميل العملاء...";
+
+  const { data: clients, error } = await supabaseClient
+    .from("clients")
+    .select("id, full_name, phone, created_at")
+    .eq("coach_id", coachId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Clients error:", error);
+    clientsList.textContent = "تعذر تحميل العملاء.";
+    return;
+  }
+
+  clientsList.innerHTML = "";
+
+  if (!clients || clients.length === 0) {
+    clientsList.textContent = "لسه مفيش عملاء مضافين.";
+    return;
+  }
+
+  clients.forEach(function(client) {
+    const card = document.createElement("div");
+    card.style.cssText =
+      "background:#222633;padding:15px;margin:12px 0;border-radius:12px;";
+
+    const name = document.createElement("h3");
+    name.textContent = client.full_name;
+
+    const phone = document.createElement("p");
+    phone.textContent = "رقم الهاتف: " + (client.phone || "غير مسجل");
+
+    card.appendChild(name);
+    card.appendChild(phone);
+    clientsList.appendChild(card);
+  });
+      }
+    
     loginForm.addEventListener("submit", async function(event) {
       event.preventDefault();
 
