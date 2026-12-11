@@ -237,7 +237,40 @@ if (profile.role === "coach") {
   `;
 
   loadClients(user.id);
+document.getElementById("showAddClient").onclick = function() {
+  document.getElementById("addClientForm").style.display = "block";
+};
 
+document.getElementById("createClient").onclick = async function() {
+  const message = document.getElementById("clientMessage");
+  const button = this;
+
+  button.disabled = true;
+  message.textContent = "جاري إنشاء الحساب...";
+
+  const { data, error } = await supabaseClient.functions.invoke(
+    "dynamic-task",
+    {
+      body: {
+        full_name: document.getElementById("clientName").value,
+        phone: document.getElementById("clientPhone").value,
+        email: document.getElementById("clientEmail").value,
+        password: document.getElementById("clientPassword").value
+      }
+    }
+  );
+
+  button.disabled = false;
+
+  if (error || !data?.success) {
+    message.textContent = data?.error || error?.message || "فشل إنشاء الحساب";
+    return;
+  }
+
+  message.textContent = "تم إنشاء حساب العميل بنجاح";
+  document.getElementById("addClientForm").reset();
+  loadClients(user.id);
+};
 } else if (profile.role === "client") {
   
         dashboardTitle.textContent = "حساب العميل";
