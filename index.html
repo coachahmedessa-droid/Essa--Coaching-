@@ -262,10 +262,25 @@ document.getElementById("createClient").onclick = async function() {
 
   button.disabled = false;
 
-  if (error || !data?.success) {
-    message.textContent = data?.error || error?.message || "فشل إنشاء الحساب";
-    return;
-  }
+if (error) {
+  let details = error.message;
+
+  try {
+    const response = error.context;
+    if (response && typeof response.json === "function") {
+      const result = await response.json();
+      details = result.error || result.message || details;
+    }
+  } catch (e) {}
+
+  message.textContent = details;
+  return;
+}
+
+if (!data?.success) {
+  message.textContent = data?.error || "فشل إنشاء الحساب";
+  return;
+}
 
   message.textContent = "تم إنشاء حساب العميل بنجاح";
   document.getElementById("addClientForm").reset();
