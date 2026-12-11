@@ -219,7 +219,7 @@ if (profile.role === "coach") {
   dashboardContent.innerHTML = `
     <h2>إدارة العملاء</h2>
 
-    <button id="showAddClient">+ إضافة عميل جديد</button>
+    <button type="button" id="showAddClient">+ إضافة عميل جديد</button>
 
     <div id="addClientForm" style="display:none; margin-top:20px;">
       <h3>بيانات العميل الجديد</h3>
@@ -229,7 +229,7 @@ if (profile.role === "coach") {
       <input id="clientEmail" type="email" placeholder="البريد الإلكتروني">
       <input id="clientPassword" type="password" placeholder="كلمة المرور المؤقتة">
 
-      <button id="createClient">إنشاء حساب العميل</button>
+      <button type="button" id="createClient">إنشاء حساب العميل</button>
       <p id="clientMessage"></p>
     </div>
 
