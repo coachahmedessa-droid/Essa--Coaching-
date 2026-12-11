@@ -1,469 +1,382 @@
-$("nutritionForm").onsubmit=async e=>{
- e.preventDefault();
- const obj={
-  client_id:$("nutritionClient").value,
-  title:$("nutritionTitle").value.trim(),
-  daily_calories:+$("nutritionCalories").value,
-  protein:+$("nutritionProtein").value,
-  carbs:+$("nutritionCarbs").value,
-  fats:+$("nutritionFats").value,
-  active:true,
-  version:1
- };
- const {error}=await db.from("nutrition_plans").insert(obj);
- if(error){showMessage("nutritionMessage","خطأ في حفظ الخطة: "+error.message,true);return;}
- showMessage("nutritionMessage","تم حفظ خطة التغذية بنجاح.");
- $("nutritionForm").reset();
- await loadCoachData();
-};
-
-$("mealForm").onsubmit=async e=>{
- e.preventDefault();
- const obj={
-  client_id:$("mealClient").value,
-  plan_id:$("mealPlan").value,
-  title:$("mealTitle").value.trim(),
-  notes:$("mealNotes").value.trim(),
-  sort_order:0
- };
- if(!obj.plan_id){showMessage("mealMessage","اختر خطة غذائية أولاً.",true);return;}
- const {error}=await db.from("meals").insert(obj);
- if(error){showMessage("mealMessage","تعذر إضافة الوجبة: "+error.message,true);return;}
- showMessage("mealMessage","تمت إضافة الوجبة بنجاح.");
- $("mealForm").reset();
- await loadCoachData();
-};
-
-$("foodForm").onsubmit=async e=>{
- e.preventDefault();
- const obj={
-  client_id:$("foodClient").value,
-  meal_id:$("foodMeal").value,
-  name:$("foodName").value.trim(),
-  quantity:+$("foodQuantity").value,
-  unit:$("foodUnit").value.trim(),
-  calories:+$("foodCalories").value,
-  protein:+$("foodProtein").value,
-  carbs:+$("foodCarbs").value,
-  fats:+$("foodFats").value
- };
- if(!obj.meal_id){showMessage("foodMessage","اختر وجبة أولاً.",true);return;}
- const {error}=await db.from("food_items").insert(obj);
- if(error){showMessage("foodMessage","تعذر إضافة الصنف: "+error.message,true);return;}
- showMessage("foodMessage","تمت إضافة الصنف بنجاح.");
- $("foodForm").reset();
-};
-
-$("workoutForm").onsubmit=async e=>{
- e.preventDefault();
- const obj={
-  client_id:$("workoutClient").value,
-  title:$("workoutTitle").value.trim(),
-  notes:$("workoutNotes").value.trim(),
-  active:true
- };
- const {error}=await db.from("workout_plans").insert(obj);
- if(error){showMessage("workoutMessage","تعذر حفظ الخطة: "+error.message,true);return;}
- showMessage("workoutMessage","تم حفظ خطة التدريب بنجاح.");
- $("workoutForm").reset();
- await loadCoachData();
-};
-
-$("exerciseForm").onsubmit=async e=>{
- e.preventDefault();
- const clientId=$("exerciseClient").value;
- const workoutId=$("exerciseWorkout").value;
-
- if(!workoutId){showMessage("exerciseMessage","اختر خطة التدريب أولاً.",true);return;}
-
- const {data:existing,error:countError}=await db
-  .from("exercises")
-  .select("id")
-  .eq("workout_id",workoutId);
-
- if(countError){showMessage("exerciseMessage",countError.message,true);return;}
-
- const exercise={
-  client_id:clientId,
-  workout_id:workoutId,
-  name:$("exerciseName").value.trim(),
-  video_url:$("exerciseVideo").value.trim(),
-  notes:$("exerciseNotes").value.trim(),
-  sort_order:(existing||[]).length
- };
-
- const {data,error}=await db
-  .from("exercises")
-  .insert(exercise)
-  .select("id")
-  .single();
-
- if(error){showMessage("exerciseMessage","تعذر إضافة التمرين: "+error.message,true);return;}
-
- const count=Math.max(1,+$("exerciseSets").value);
- const sets=[];
-
- for(let i=1;i<=count;i++){
-  sets.push({
-   client_id:clientId,
-   exercise_id:data.id,
-   set_number:i,
-   target_reps:$("exerciseReps").value.trim(),
-   target_rir:+$("exerciseRir").value,
-   rest_seconds:+$("exerciseRest").value
-  });
- }
-
- const result=await db.from("exercise_sets").insert(sets);
-
- if(result.error){
-  showMessage("exerciseMessage","تم إضافة التمرين، لكن تعذر إضافة المجموعات: "+result.error.message,true);
-  return;
- }
-
- showMessage("exerciseMessage","تم إضافة التمرين ومجموعاته بنجاح.");
- $("exerciseForm").reset();
- $("exerciseSets").value=3;
- $("exerciseReps").value="8-12";
- $("exerciseRir").value=2;
- $("exerciseRest").value=90;
-};
-
-async function openClientDetail(clientId){
- const client=coachClients.find(c=>c.id===clientId);
- if(!client)return;
-
- const box=$("clientDetail");
- box.classList.remove("hidden");
- box.innerHTML=`
-  <h2>ملف العميل: ${esc(client.full_name)}</h2>
-  <p class="muted">رقم الهاتف: ${esc(client.phone||"غير مسجل")}</p>
-  <p class="muted">البريد المرتبط بالحساب: ${esc(client.user_id||"غير متاح")}</p>
-  <div class="actions">
-   <button type="button" class="secondary" onclick="document.getElementById('clientDetail').classList.add('hidden')">إغلاق الملف</button>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#641d32">
+  <title>Essa Coaching</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{--wine:#641d32;--wine2:#842b46;--cream:#f8f4f1;--paper:#fffdfb;--ink:#292329;--muted:#786d72;--line:#eadfe3;--blue:#243d57;--green:#28634a;--red:#a52e3b;--shadow:0 12px 34px rgba(54,20,34,.08)}
+    *{box-sizing:border-box} body{margin:0;background:var(--cream);color:var(--ink);font-family:Tahoma,Arial,sans-serif;line-height:1.7}
+    button,input,select,textarea{font:inherit} button{cursor:pointer}
+    .top{background:linear-gradient(120deg,var(--wine),#3e1828);color:white;padding:22px 18px}
+    .topin{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{font-weight:800;font-size:22px;letter-spacing:.3px}.subbrand{font-size:12px;color:#f0dce3}
+    main{max-width:1100px;margin:28px auto;padding:0 16px 50px}
+    .card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow);margin-bottom:18px}
+    .login-wrap{max-width:440px;margin:7vh auto}.login-wrap h1{margin:0 0 6px;color:var(--wine);font-size:25px}
+    h1,h2,h3{line-height:1.35} h2{font-size:21px;color:var(--wine);margin:0 0 14px} h3{font-size:17px;margin:0 0 8px}
+    .muted{color:var(--muted);font-size:13px}.field{margin:12px 0}.field label{display:block;font-size:13px;font-weight:bold;margin-bottom:5px}
+    input,select,textarea{width:100%;border:1px solid #dfd2d8;border-radius:11px;padding:11px 12px;background:white;outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--wine2);box-shadow:0 0 0 3px #842b4618}
+    .btn{border:0;border-radius:11px;padding:10px 16px;background:var(--wine);color:white;font-weight:bold}
+    .btn:hover{background:var(--wine2)} .btn.secondary{background:#efe5e9;color:var(--wine)} .btn.dark{background:var(--blue)} .btn.danger{background:var(--red)}
+    .btn:disabled{opacity:.6;cursor:wait}.full{width:100%}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+    .hidden{display:none!important}.notice{padding:11px 13px;border-radius:11px;margin:12px 0;font-size:13px;background:#f5e9ee;color:var(--wine);white-space:pre-wrap;overflow-wrap:anywhere}
+    .notice.error{background:#fbe9e9;color:#8b1f2b}.notice.success{background:#e8f3ec;color:#20583e}
+    .client-item{border:1px solid var(--line);border-radius:13px;padding:14px;margin:9px 0;background:white}
+    .pill{display:inline-block;border-radius:30px;padding:3px 10px;background:#f0e5e9;color:var(--wine);font-size:12px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.tab{border:1px solid var(--line);background:white;color:var(--wine);border-radius:10px;padding:8px 13px}.tab.active{background:var(--wine);color:white}
+    .section{display:none}.section.active{display:block}.divider{height:1px;background:var(--line);margin:18px 0}
+    .stat{background:#fbf7f8;border:1px solid var(--line);border-radius:13px;padding:13px}.stat strong{font-size:20px;color:var(--wine);display:block}
+    .tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:520px}td,th{padding:10px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}th{color:var(--wine);background:#fbf7f8}
+    .small{font-size:12px}.footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+    @media(max-width:600px){.topin{align-items:flex-start;flex-direction:column}.card{padding:17px}main{margin-top:18px}.brand{font-size:20px}}
+  </style>
+</head>
+<body>
+<header class="top">
+  <div class="topin">
+    <div><div class="brand">ESSA COACHING</div><div class="subbrand">منصة المتابعة والتدريب والتغذية</div></div>
+    <div id="headerUser" class="small"></div>
   </div>
-  <div class="section"><h3>سجل الوزن</h3><div id="detailWeights" class="list">جاري التحميل...</div></div>
-  <div class="section"><h3>المتابعات اليومية</h3><div id="detailCheckins" class="list">جاري التحميل...</div></div>
- `;
+</header>
+<main>
+  <section id="loginView" class="login-wrap card">
+    <h1>تسجيل الدخول</h1>
+    <div class="muted">ادخل بيانات حسابك للوصول إلى خطتك الشخصية.</div>
+    <form id="loginForm">
+      <div class="field"><label for="loginEmail">البريد الإلكتروني</label><input id="loginEmail" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="loginPassword">كلمة المرور</label><input id="loginPassword" type="password" autocomplete="current-password" required></div>
+      <button id="loginButton" class="btn full" type="submit">دخول</button>
+    </form>
+    <div id="loginMessage" class="notice hidden" role="alert"></div>
+  </section>
 
- const [weights,checkins]=await Promise.all([
-  db.from("bodyweight_logs").select("*").eq("client_id",clientId).order("recorded_at",{ascending:false}).limit(20),
-  db.from("daily_checkins").select("*").eq("client_id",clientId).order("check_date",{ascending:false}).limit(20)
- ]);
-
- $("detailWeights").innerHTML=weights.error
-  ?'<div class="empty">تعذر تحميل سجل الوزن.</div>'
-  :(weights.data||[]).length
-   ?weights.data.map(w=>`<div class="item"><strong>${esc(w.weight)} كجم</strong><small>${esc(w.recorded_at?new Date(w.recorded_at).toLocaleDateString("ar-EG"):"")}</small></div>`).join("")
-   :'<div class="empty">لا يوجد سجل وزن حتى الآن.</div>';
-
- $("detailCheckins").innerHTML=checkins.error
-  ?'<div class="empty">تعذر تحميل المتابعات.</div>'
-  :(checkins.data||[]).length
-   ?checkins.data.map(c=>`<div class="item"><div><strong>${esc(c.check_date)}</strong><small>النوم: ${esc(c.sleep_hours)} ساعة · المياه: ${esc(c.water_ml)} مل</small><small>${esc(c.notes||"")}</small></div></div>`).join("")
-   :'<div class="empty">لا توجد متابعات حتى الآن.</div>';
-
- box.scrollIntoView({behavior:"smooth",block:"start"});
-}
-
-async function loadClientData(userId){
- const {data:client,error}=await db
-  .from("clients")
-  .select("id,full_name")
-  .eq("user_id",userId)
-  .maybeSingle();
-
- if(error||!client){
-  $("myNutritionContent").innerHTML='<div class="empty">تعذر العثور على ملف العميل. تواصل مع المدرب.</div>';
-  $("myWorkoutContent").innerHTML="";
-  return;
- }
-
- currentClientId=client.id;
- await Promise.all([
-  loadMyNutrition(),
-  loadMyWorkout(),
-  loadWeightHistory()
- ]);
-}
-
-async function loadMyNutrition(){
- const box=$("myNutritionContent");
-
- const {data:plans,error}=await db
-  .from("nutrition_plans")
-  .select("*")
-  .eq("client_id",currentClientId)
-  .eq("active",true)
-  .order("created_at",{ascending:false});
-
- if(error){box.innerHTML='<div class="empty">تعذر تحميل الخطة: '+esc(error.message)+'</div>';return;}
- if(!plans?.length){box.innerHTML='<div class="empty">لم يضف المدرب خطة غذائية حتى الآن.</div>';return;}
-
- let html="";
-
- for(const p of plans){
-  const {data:meals,error:mealError}=await db
-   .from("meals")
-   .select("*")
-   .eq("plan_id",p.id)
-   .order("sort_order");
-
-  html+=`
-   <div class="panel">
-    <h3>${esc(p.title)}</h3>
-    <div class="stats">
-     <div class="stat">السعرات<b>${esc(p.daily_calories)}</b></div>
-     <div class="stat">البروتين<b>${esc(p.protein)} جم</b></div>
-     <div class="stat">الكارب<b>${esc(p.carbs)} جم</b></div>
+  <section id="appView" class="hidden">
+    <div class="row between card">
+      <div><div class="muted">أهلاً بيك</div><h2 id="welcomeTitle" style="margin:2px 0 0">حسابك</h2></div>
+      <button id="logoutButton" class="btn secondary" type="button">تسجيل الخروج</button>
     </div>
-    <div class="section"><div class="stat">الدهون: <strong>${esc(p.fats)} جم</strong></div></div>
-  `;
 
-  if(mealError){
-   html+='<p class="muted">تعذر تحميل الوجبات.</p>';
-  }else if(meals?.length){
-   for(const meal of meals){
-    const {data:foods}=await db
-     .from("food_items")
-     .select("*")
-     .eq("meal_id",meal.id);
-
-    html+=`
-     <div class="section">
-      <h3>${esc(meal.title)}</h3>
-      <p class="muted">${esc(meal.notes||"")}</p>
-      ${(foods||[]).map(f=>`
-       <div class="item">
-        <div>
-         <strong>${esc(f.name)}</strong>
-         <small>${esc(f.quantity)} ${esc(f.unit)}</small>
-         <small>${esc(f.calories)} سعر · بروتين ${esc(f.protein)} · كارب ${esc(f.carbs)} · دهون ${esc(f.fats)}</small>
-        </div>
-       </div>
-      `).join("")||'<p class="muted">لا توجد أصناف في هذه الوجبة.</p>'}
-     </div>
-    `;
-   }
-  }else{
-   html+='<p class="muted">لم تتم إضافة وجبات للخطة بعد.</p>';
-  }
-
-  html+="</div>";
- }
-
- box.innerHTML=html;
-}
-
-async function loadMyWorkout(){
- const box=$("myWorkoutContent");
-
- const {data:plans,error}=await db
-  .from("workout_plans")
-  .select("*")
-  .eq("client_id",currentClientId)
-  .eq("active",true)
-  .order("created_at",{ascending:false});
-
- if(error){box.innerHTML='<div class="empty">تعذر تحميل التدريب: '+esc(error.message)+'</div>';return;}
- if(!plans?.length){box.innerHTML='<div class="empty">لم يضف المدرب خطة تدريب حتى الآن.</div>';return;}
-
- let html="";
-
- for(const plan of plans){
-  const {data:exercises,error:exerciseError}=await db
-   .from("exercises")
-   .select("*")
-   .eq("workout_id",plan.id)
-   .order("sort_order");
-
-  html+=`<div class="panel"><h3>${esc(plan.title)}</h3><p class="muted">${esc(plan.notes||"")}</p>`;
-
-  if(exerciseError){
-   html+='<p class="muted">تعذر تحميل التمارين.</p>';
-  }else if(exercises?.length){
-   for(const ex of exercises){
-    const {data:sets}=await db
-     .from("exercise_sets")
-     .select("*")
-     .eq("exercise_id",ex.id)
-     .order("set_number");
-
-    html+=`
-     <div class="item">
-      <div>
-       <strong>${esc(ex.name)}</strong>
-       <small>${esc(ex.notes||"")}</small>
-       ${(sets||[]).map(s=>`<small>المجموعة ${esc(s.set_number)} · التكرارات ${esc(s.target_reps)} · RIR ${esc(s.target_rir)} · الراحة ${esc(s.rest_seconds)} ثانية</small>`).join("")}
-       ${ex.video_url?`<small><a href="${esc(ex.video_url)}" target="_blank" rel="noopener">مشاهدة فيديو التمرين</a></small>`:""}
+    <section id="coachView" class="hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="clientsSection" type="button">العملاء</button>
+        <button class="tab" data-tab="nutritionSection" type="button">خطط التغذية</button>
+        <button class="tab" data-tab="workoutSection" type="button">خطط التدريب</button>
       </div>
-     </div>
-    `;
-   }
-  }else{
-   html+='<p class="muted">لم تتم إضافة تمارين للخطة بعد.</p>';
+
+      <div id="clientsSection" class="section active card">
+        <div class="row between"><h2>إدارة العملاء</h2><button id="showClientForm" class="btn" type="button">+ إضافة عميل</button></div>
+        <form id="clientForm" class="hidden">
+          <div class="grid">
+            <div class="field"><label for="newClientName">اسم العميل</label><input id="newClientName" required></div>
+            <div class="field"><label for="newClientPhone">رقم الهاتف</label><input id="newClientPhone" type="tel"></div>
+            <div class="field"><label for="newClientEmail">البريد الإلكتروني</label><input id="newClientEmail" type="email" required></div>
+            <div class="field"><label for="newClientPassword">كلمة مرور مؤقتة</label><input id="newClientPassword" type="text" minlength="6" required></div>
+          </div>
+          <div class="row"><button id="createClientButton" class="btn" type="submit">إنشاء حساب العميل</button><button id="cancelClientForm" class="btn secondary" type="button">إلغاء</button></div>
+          <div id="clientMessage" class="notice hidden"></div>
+        </form>
+        <div id="clientsList" aria-live="polite"><div class="muted">جاري تحميل العملاء...</div></div>
+      </div>
+
+      <div id="nutritionSection" class="section card">
+        <h2>إنشاء خطة تغذية</h2>
+        <form id="nutritionForm">
+          <div class="grid">
+            <div class="field"><label for="nutritionClient">العميل</label><select id="nutritionClient" required><option value="">اختار العميل</option></select></div>
+            <div class="field"><label for="nutritionTitle">اسم الخطة</label><input id="nutritionTitle" placeholder="مثال: خطة التغذية - المرحلة الأولى" required></div>
+            <div class="field"><label for="nutritionCalories">السعرات اليومية</label><input id="nutritionCalories" type="number" min="0" required></div>
+            <div class="field"><label for="nutritionProtein">البروتين (جم)</label><input id="nutritionProtein" type="number" min="0" step=".1" required></div>
+            <div class="field"><label for="nutritionCarbs">الكربوهيدرات (جم)</label><input id="nutritionCarbs" type="number" min="0" step=".1" required></div>
+            <div class="field"><label for="nutritionFats">الدهون (جم)</label><input id="nutritionFats" type="number" min="0" step=".1" required></div>
+          </div>
+          <button class="btn" type="submit">حفظ خطة التغذية</button>
+        </form>
+        <div id="nutritionMessage" class="notice hidden"></div>
+        <div class="muted small">دي بيانات الخطة الأساسية فقط. إضافة الوجبات والأصناف والبدائل هتكون في مرحلة تالية.</div>
+      </div>
+
+      <div id="workoutSection" class="section card">
+        <h2>إنشاء خطة تدريب</h2>
+        <form id="workoutForm">
+          <div class="grid">
+            <div class="field"><label for="workoutClient">العميل</label><select id="workoutClient" required><option value="">اختار العميل</option></select></div>
+            <div class="field"><label for="workoutTitle">اسم الخطة</label><input id="workoutTitle" placeholder="مثال: Upper / Lower" required></div>
+          </div>
+          <div class="field"><label for="workoutNotes">ملاحظات الخطة</label><textarea id="workoutNotes" rows="3"></textarea></div>
+          <button class="btn" type="submit">حفظ خطة التدريب</button>
+        </form>
+        <div id="workoutMessage" class="notice hidden"></div>
+        <div class="muted small">دي بتنشىء سجل خطة التدريب الأساسي. إضافة التمارين والمجموعات والفيديوهات لسه محتاجة واجهة مستقلة.</div>
+      </div>
+    </section>
+
+    <section id="clientView" class="hidden">
+      <div class="card"><h2>خطتي</h2><div id="clientPlanContent" class="muted">جاري تحميل خطتك...</div></div>
+      <div class="card">
+        <h2>تسجيل المتابعة اليومية</h2>
+        <form id="checkinForm">
+          <div class="grid">
+            <div class="field"><label for="sleepHours">ساعات النوم</label><input id="sleepHours" type="number" min="0" max="24" step=".5"></div>
+            <div class="field"><label for="waterMl">المياه (مل)</label><input id="waterMl" type="number" min="0" step="100"></div>
+            <div class="field"><label for="bodyWeight">الوزن (كجم)</label><input id="bodyWeight" type="number" min="0" step=".1"></div>
+          </div>
+          <div class="field"><label for="checkinNotes">ملاحظات</label><textarea id="checkinNotes" rows="2"></textarea></div>
+          <button class="btn" type="submit">حفظ المتابعة</button>
+        </form>
+        <div id="checkinMessage" class="notice hidden"></div>
+      </div>
+      <div class="card">
+        <h2>تواصل مع المدرب</h2>
+        <a class="btn" href="https://wa.me/201130970164" target="_blank" rel="noopener">مراسلة المدرب على واتساب</a>
+      </div>
+    </section>
+  </section>
+  <div class="footer">Essa Coaching · متابعة مبنية على التقدم والاستمرارية</div>
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const SUPABASE_URL = "https://zgvzqchyykmxdvdatwlg.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_cTAwThD9U163-VhUGEJgyA_C_QQ4lhz";
+  const $ = (id) => document.getElementById(id);
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  let currentUser = null;
+  let currentRole = null;
+  let clientsCache = [];
+
+  function showNotice(id, message, type = "error") {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = message;
+    el.className = "notice " + type;
+    el.classList.remove("hidden");
+  }
+  function clearNotice(id) {
+    const el = $(id);
+    if (el) { el.textContent = ""; el.classList.add("hidden"); }
+  }
+  function setBusy(button, busy, busyText = "جاري التنفيذ...") {
+    if (!button) return;
+    if (busy) {
+      button.dataset.oldText = button.textContent;
+      button.textContent = busyText;
+      button.disabled = true;
+    } else {
+      button.textContent = button.dataset.oldText || button.textContent;
+      button.disabled = false;
+    }
+  }
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[c]));
+  }
+  function showLogin(message = "") {
+    $("appView").classList.add("hidden");
+    $("loginView").classList.remove("hidden");
+    $("headerUser").textContent = "";
+    if (message) showNotice("loginMessage", message);
+  }
+  function showApp() {
+    $("loginView").classList.add("hidden");
+    $("appView").classList.remove("hidden");
+    $("headerUser").textContent = currentUser?.email || "";
+  }
+  function activateTab(sectionId) {
+    document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === sectionId));
+    document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === sectionId));
+  }
+  async function loadProfile(user) {
+    currentUser = user;
+    showApp();
+    $("welcomeTitle").textContent = "جاري تحميل الحساب...";
+    const { data: profile, error } = await db
+      .from("profiles").select("role,full_name").eq("id", user.id).single();
+
+    if (error || !profile) {
+      console.error("Profile load failed:", error);
+      showLogin("تم تسجيل الدخول، لكن تعذر قراءة ملف الحساب من جدول profiles.\n" +
+        (error?.message || "لا يوجد سجل profile لهذا المستخدم."));
+      return;
+    }
+
+    currentRole = profile.role;
+    $("welcomeTitle").textContent = "أهلاً " + (profile.full_name || user.email || "");
+    if (profile.role === "coach") {
+      $("coachView").classList.remove("hidden");
+      $("clientView").classList.add("hidden");
+      await loadCoachData();
+    } else if (profile.role === "client") {
+      $("clientView").classList.remove("hidden");
+      $("coachView").classList.add("hidden");
+      await loadClientData(user.id);
+    } else {
+      showLogin("نوع الحساب في profiles غير معروف: " + String(profile.role));
+    }
   }
 
-  html+="</div>";
- }
+  async function loadCoachData() {
+    $("clientsList").innerHTML = '<div class="muted">جاري تحميل العملاء...</div>';
+    const { data, error } = await db.from("clients")
+      .select("id,user_id,full_name,phone,created_at")
+      .eq("coach_id", currentUser.id)
+      .order("created_at", { ascending: false });
 
- box.innerHTML=html;
-}
+    if (error) {
+      $("clientsList").innerHTML = '<div class="notice error">تعذر تحميل العملاء: ' + escapeHtml(error.message) + '</div>';
+      return;
+    }
+    clientsCache = data || [];
+    renderClients();
+    fillClientSelects();
+  }
+  function renderClients() {
+    const list = $("clientsList");
+    if (!clientsCache.length) {
+      list.innerHTML = '<div class="muted">لسه مفيش عملاء مضافين.</div>';
+      return;
+    }
+    list.innerHTML = clientsCache.map(c => `
+      <div class="client-item">
+        <div class="row between">
+          <strong>${escapeHtml(c.full_name)}</strong><span class="pill">عميل</span>
+        </div>
+        <div class="muted">${escapeHtml(c.phone || "لا يوجد رقم هاتف")}</div>
+        <div class="muted small">تاريخ الإضافة: ${c.created_at ? new Date(c.created_at).toLocaleDateString("ar-EG") : "—"}</div>
+      </div>`).join("");
+  }
+  function fillClientSelects() {
+    ["nutritionClient", "workoutClient"].forEach(id => {
+      const select = $(id);
+      select.innerHTML = '<option value="">اختار العميل</option>' +
+        clientsCache.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.full_name)}</option>`).join("");
+    });
+  }
 
-async function loadWeightHistory(){
- const {data,error}=await db
-  .from("bodyweight_logs")
-  .select("*")
-  .eq("client_id",currentClientId)
-  .order("recorded_at",{ascending:false})
-  .limit(20);
-
- if(error){
-  $("weightHistory").innerHTML='<div class="empty">تعذر تحميل سجل الوزن.</div>';
-  return;
- }
-
- $("weightHistory").innerHTML=data?.length
-  ?data.map(w=>`<div class="item"><strong>${esc(w.weight)} كجم</strong><small>${esc(w.recorded_at?new Date(w.recorded_at).toLocaleDateString("ar-EG"):"")}</small></div>`).join("")
-  :'<div class="empty">لم تسجل وزنك حتى الآن.</div>';
-}
-
-$("checkinForm").onsubmit=async e=>{
- e.preventDefault();
-
- if(!currentClientId){
-  showMessage("checkinMessage","ملف العميل غير جاهز.",true);
-  return;
- }
-
- const today=new Date().toLocaleDateString("en-CA");
-
- const checkin={
-  client_id:currentClientId,
-  check_date:today,
-  sleep_hours:+$("sleepHours").value,
-  water_ml:Math.round(+$("waterLiters").value*1000),
-  notes:$("checkinNotes").value.trim()
- };
-
- const {error}=await db.from("daily_checkins").insert(checkin);
-
- if(error){
-  showMessage("checkinMessage","تعذر حفظ المتابعة: "+error.message,true);
-  return;
- }
-
- let weightMessage="تم حفظ المتابعة اليومية.";
-
- if($("bodyWeight").value){
-  const {error:weightError}=await db.from("bodyweight_logs").insert({
-   client_id:currentClientId,
-   weight:+$("bodyWeight").value
+  $("showClientForm").addEventListener("click", () => {
+    $("clientForm").classList.remove("hidden");
+    clearNotice("clientMessage");
+  });
+  $("cancelClientForm").addEventListener("click", () => {
+    $("clientForm").reset();
+    $("clientForm").classList.add("hidden");
+    clearNotice("clientMessage");
+  });
+  $("clientForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    clearNotice("clientMessage");
+    const button = $("createClientButton");
+    setBusy(button, true, "جاري إنشاء الحساب...");
+    const payload = {
+      full_name: $("newClientName").value.trim(),
+      phone: $("newClientPhone").value.trim(),
+      email: $("newClientEmail").value.trim(),
+      password: $("newClientPassword").value
+    };
+    try {
+      const { data, error } = await db.functions.invoke("dynamic-task", { body: payload });
+      if (error) {
+        console.error("dynamic-task invoke error:", error, data);
+        let details = error.message || "تعذر الاتصال بالدالة.";
+        try {
+          if (error.context && typeof error.context.json === "function") {
+            const body = await error.context.json();
+            details += "\n" + (body.message || body.error || JSON.stringify(body));
+          }
+        } catch (_) {}
+        showNotice("clientMessage", "فشل إنشاء العميل:\n" + details);
+        return;
+      }
+      if (data?.error) {
+        showNotice("clientMessage", "فشل إنشاء العميل:\n" + data.error);
+        return;
+      }
+      showNotice("clientMessage", "تم إنشاء حساب العميل بنجاح.", "success");
+      $("clientForm").reset();
+      await loadCoachData();
+    } catch (err) {
+      console.error("Create client exception:", err);
+      showNotice("clientMessage", "حصل خطأ أثناء إنشاء العميل:\n" + (err?.message || String(err)));
+    } finally {
+      setBusy(button, false);
+    }
   });
 
-  if(weightError){
-   weightMessage+=" لكن تعذر حفظ الوزن: "+weightError.message;
-  }else{
-   weightMessage+=" وتم حفظ الوزن.";
-  }
- }
-
- showMessage("checkinMessage",weightMessage);
- $("checkinForm").reset();
- await loadWeightHistory();
-};
-
-document.querySelectorAll("[data-tab]").forEach(btn=>{
- btn.addEventListener("click",()=>{
-  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.remove("active"));
-  btn.classList.add("active");
-
-  document.querySelectorAll(".tabPanel").forEach(p=>p.classList.add("hidden"));
-  $(btn.dataset.tab).classList.remove("hidden");
- });
-});
-
-document.querySelectorAll("[data-clienttab]").forEach(btn=>{
- btn.addEventListener("click",()=>{
-  document.querySelectorAll("[data-clienttab]").forEach(b=>b.classList.remove("active"));
-  btn.classList.add("active");
-
-  document.querySelectorAll(".clientPanel").forEach(p=>p.classList.add("hidden"));
-  $(btn.dataset.clienttab).classList.remove("hidden");
- });
-});
-
-$("loginForm").onsubmit=async e=>{
- e.preventDefault();
- hideMessage("loginMessage");
-
- const btn=$("loginBtn");
- btn.disabled=true;
- btn.textContent="جاري تسجيل الدخول...";
-
- try{
-  const {data,error}=await db.auth.signInWithPassword({
-   email:$("loginEmail").value.trim(),
-   password:$("loginPassword").value
+  $("nutritionForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    clearNotice("nutritionMessage");
+    const obj = {
+      client_id: $("nutritionClient").value,
+      title: $("nutritionTitle").value.trim(),
+      daily_calories: Number($("nutritionCalories").value),
+      protein: Number($("nutritionProtein").value),
+      carbs: Number($("nutritionCarbs").value),
+      fats: Number($("nutritionFats").value),
+      active: true,
+      version: 1
+    };
+    const { error } = await db.from("nutrition_plans").insert(obj);
+    if (error) {
+      console.error("Nutrition plan insert:", error);
+      showNotice("nutritionMessage", "تعذر حفظ الخطة: " + error.message);
+    } else {
+      showNotice("nutritionMessage", "تم حفظ الخطة الأساسية بنجاح.", "success");
+      $("nutritionForm").reset();
+    }
   });
 
-  if(error){
-   showMessage("loginMessage","تعذر تسجيل الدخول: "+error.message,true);
-   return;
-  }
+  $("workoutForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    clearNotice("workoutMessage");
+    const obj = {
+      client_id: $("workoutClient").value,
+      title: $("workoutTitle").value.trim(),
+      active: true,
+      notes: $("workoutNotes").value.trim()
+    };
+    const { error } = await db.from("workout_plans").insert(obj);
+    if (error) {
+      console.error("Workout plan insert:", error);
+      showNotice("workoutMessage", "تعذر حفظ الخطة: " + error.message);
+    } else {
+      showNotice("workoutMessage", "تم حفظ خطة التدريب الأساسية بنجاح.", "success");
+      $("workoutForm").reset();
+    }
+  });
 
-  if(!data.user){
-   showMessage("loginMessage","لم يتم العثور على بيانات الحساب.",true);
-   return;
-  }
-
-  await loadProfile(data.user);
-
- }catch(error){
-  showMessage("loginMessage","حدث خطأ غير متوقع: "+error.message,true);
- }finally{
-  btn.disabled=false;
-  btn.textContent="دخول";
- }
-};
-
-$("logoutBtn").onclick=async()=>{
- const {error}=await db.auth.signOut();
- if(error){
-  alert("تعذر تسجيل الخروج: "+error.message);
-  return;
- }
- currentUser=null;
- currentRole=null;
- currentClientId=null;
- showLogin();
-};
-
-db.auth.onAuthStateChange((event,session)=>{
- if(event==="SIGNED_OUT"){
-  currentUser=null;
-  currentRole=null;
-  currentClientId=null;
-  showLogin();
- }
-});
-
-async function startApp(){
- const {data,error}=await db.auth.getSession();
-
- if(error){
-  showLogin("تعذر استعادة جلسة الدخول: "+error.message);
-  return;
- }
-
- if(data.session?.user){
-  await loadProfile(data.session.user);
- }else{
-  showLogin();
- }
-}
-
-startApp();
-</script>
-</body>
- </html>
+  async function loadClientData(userId) {
+    $("clientPlanContent").textContent = "جاري تحميل الخطط...";
+    const { data: client, error: clientError } = await db.from("clients")
+      .select("id,full_name").eq("user_id", userId).maybeSingle();
+    if (clientError || !client) {
+      $("clientPlanContent").textContent = "تعذر العثور على ملف العميل المرتبط بالحساب. " + (clientError?.message || "");
+      return;
+    }
+    const [nutritionResult, workoutResult] = await Promise.all([
+      db.from("nutrition_plans").select("title,daily_calories,protein,carbs,fats,created_at")
+        .eq("client_id", client.id).eq("active", true).order("created_at", {ascending:false}).limit(1),
+      db.from("workout_plans").select("title,notes,created_at")
+        .eq("client_id", client.id).eq("active", true).order("created_at", {ascending:false}).limit(1)
+    ]);
+    if (nutritionResult.error) console.error("Client nutrition load:", nutritionResult.error);
+    if (workoutResult.error) console.error("Client workout load:", workoutResult.error);
+    const n = nutritionResult.data?.[0];
+    const w = workoutResult.data?.[0];
+    let out = `<p><strong>الاسم:</strong> ${escapeHtml(client.full_name)}</p>`;
+    if (n) out += `<div class="client-item"><h3>خطة التغذية: ${escapeHtml(n.title)}</h3><div class="grid">
+      <div class="stat"><strong>${escapeHtml(n.daily_calories)}</strong><span class="small">سعرة يوميًا</span></div>
+      <div class="stat"><strong>${escapeHtml(n.protein)} جم</strong><span class="small">بروتين</span></div>
+      <div class="stat"><strong>${escapeHtml(n.carbs)} جم</strong><span class="small">كربوهيدرات</span></div>
+      <div class="stat"><strong>${escapeHtml(n.fats)} جم</strong><span class="small">دهون</span></div>
+      </div></div>`;
+    else out += '<p class="muted">لسه المدرب ما أضافش خطة تغذية.</p>';
+    if (w) out += `<div class="client-item"><h3>خطة التدريب: ${escapeHtml(w.title)}</h3><p>${escapeHtml(w.notes || "لا توجد ملاحظات.")}</p></div>`;
+ 
